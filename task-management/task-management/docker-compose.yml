@@ -1,0 +1,159 @@
+services:
+  # PostgreSQL Databases
+  project-db:
+    image: postgres:15-alpine
+    container_name: project-db
+    environment:
+      POSTGRES_DB: projectdb
+      POSTGRES_USER: projectuser
+      POSTGRES_PASSWORD: projectpass
+      POSTGRES_INITDB_ARGS: "-E UTF8"
+    ports:
+      - "5432:5432"
+    volumes:
+      - project-data:/var/lib/postgresql/data
+    networks:
+      - task-management-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U projectuser"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  user-db:
+    image: postgres:15-alpine
+    container_name: user-db
+    environment:
+      POSTGRES_DB: userdb
+      POSTGRES_USER: useruser
+      POSTGRES_PASSWORD: userpass
+      POSTGRES_INITDB_ARGS: "-E UTF8"
+    ports:
+      - "5433:5432"
+    volumes:
+      - user-data:/var/lib/postgresql/data
+    networks:
+      - task-management-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U useruser"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  task-db:
+    image: postgres:15-alpine
+    container_name: task-db
+    environment:
+      POSTGRES_DB: taskdb
+      POSTGRES_USER: taskuser
+      POSTGRES_PASSWORD: taskpass
+      POSTGRES_INITDB_ARGS: "-E UTF8"
+    ports:
+      - "5434:5432"
+    volumes:
+      - task-data:/var/lib/postgresql/data
+    networks:
+      - task-management-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskuser"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # PGAdmin
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@taskmanagement.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+      - ./pgadmin-servers.json:/pgadmin4/servers.json
+    networks:
+      - task-management-network
+    depends_on:
+      project-db:
+        condition: service_healthy
+      user-db:
+        condition: service_healthy
+      task-db:
+        condition: service_healthy
+
+  # Microservices
+  project-service:
+    build:
+      context: ./project-service
+      dockerfile: Dockerfile
+    container_name: project-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://project-db:5432/projectdb
+      SPRING_DATASOURCE_USERNAME: projectuser
+      SPRING_DATASOURCE_PASSWORD: projectpass
+    ports:
+      - "8081:8081"
+    networks:
+      - task-management-network
+    depends_on:
+      project-db:
+        condition: service_healthy
+    restart: on-failure
+
+  user-service:
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    container_name: user-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://user-db:5432/userdb
+      SPRING_DATASOURCE_USERNAME: useruser
+      SPRING_DATASOURCE_PASSWORD: userpass
+    ports:
+      - "8082:8082"
+    networks:
+      - task-management-network
+    depends_on:
+      user-db:
+        condition: service_healthy
+    restart: on-failure
+
+  task-service:
+    build:
+      context: ./task-service
+      dockerfile: Dockerfile
+    container_name: task-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://task-db:5432/taskdb
+      SPRING_DATASOURCE_USERNAME: taskuser
+      SPRING_DATASOURCE_PASSWORD: taskpass
+      PROJECT_SERVICE_URL: http://project-service:8081
+      USER_SERVICE_URL: http://user-service:8082
+    ports:
+      - "8083:8083"
+    networks:
+      - task-management-network
+    depends_on:
+      task-db:
+        condition: service_healthy
+      project-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+    restart: on-failure
+
+volumes:
+  project-data:
+  user-data:
+  task-data:
+  pgadmin-data:
+
+networks:
+  task-management-network:
+    driver: bridge

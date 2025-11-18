@@ -1,0 +1,37 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Project Database",
+      "Group": "Task Management",
+      "Host": "project-db",
+      "Port": 5432,
+      "MaintenanceDB": "projectdb",
+      "Username": "projectuser",
+      "Password": "projectpass",
+      "SSLMode": "prefer",
+      "Comment": "Project Service Database"
+    },
+    "2": {
+      "Name": "User Database",
+      "Group": "Task Management",
+      "Host": "user-db",
+      "Port": 5432,
+      "MaintenanceDB": "userdb",
+      "Username": "useruser",
+      "Password": "userpass",
+      "SSLMode": "prefer",
+      "Comment": "User Service Database"
+    },
+    "3": {
+      "Name": "Task Database",
+      "Group": "Task Management",
+      "Host": "task-db",
+      "Port": 5432,
+      "MaintenanceDB": "taskdb",
+      "Username": "taskuser",
+      "Password": "taskpass",
+      "SSLMode": "prefer",
+      "Comment": "Task Service Database"
+    }
+  }
+}
